@@ -153,6 +153,52 @@ describe('PipelineRuns container', () => {
     ).toBeTruthy();
   });
 
+  it('shows the source column and filters runs by search', async () => {
+    PipelineRunsAPI.usePipelineRuns.mockImplementation(() => ({
+      data: [
+        ...pipelineRuns,
+        {
+          status: {
+            startTime: '2',
+            conditions: [
+              { reason: 'Completed', status: 'True', type: 'Succeeded' }
+            ]
+          },
+          metadata: {
+            annotations: {
+              'pipelinesascode.tekton.dev/sender': 'octocat',
+              'pipelinesascode.tekton.dev/sha': 'a51d20c7847dde8998f8',
+              'pipelinesascode.tekton.dev/sha-title': 'fix(inbox): keep drafts',
+              'pipelinesascode.tekton.dev/source-branch': 'feature/inbox'
+            },
+            name: 'pipelineRunFromPipelinesAsCode',
+            namespace: 'namespace-1',
+            uid: 'pipelineRunFromPipelinesAsCode-id'
+          },
+          spec: { pipelineSpec: {} }
+        }
+      ]
+    }));
+
+    const { getByPlaceholderText, getByText, queryByText } = renderWithRouter(
+      <PipelineRunsContainer />,
+      { path: paths.pipelineRuns.all(), route: urls.pipelineRuns.all() }
+    );
+
+    await waitFor(() => getByText('pipelineRunFromPipelinesAsCode'));
+    expect(queryByText('Source')).toBeTruthy();
+    expect(queryByText('pipelineRunWithTwoLabels')).toBeTruthy();
+
+    fireEvent.change(getByPlaceholderText(/Search by name, branch/), {
+      target: { value: 'octocat inbox' }
+    });
+
+    await waitFor(() =>
+      expect(queryByText('pipelineRunWithTwoLabels')).toBeFalsy()
+    );
+    expect(queryByText('pipelineRunFromPipelinesAsCode')).toBeTruthy();
+  });
+
   it('Creation, deletion and stop events are possible when not in read-only mode', async () => {
     vi.spyOn(API, 'useIsReadOnly').mockImplementation(() => false);
 

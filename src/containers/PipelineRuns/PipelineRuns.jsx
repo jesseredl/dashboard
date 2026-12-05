@@ -26,6 +26,9 @@ import {
   ALL_NAMESPACES,
   generateId,
   getFilters,
+  getPipelinesAsCodeInfo,
+  getSearchFilter,
+  getSearchFilterHandler,
   getStatus,
   getStatusFilter,
   getStatusFilterHandler,
@@ -33,10 +36,12 @@ import {
   isRunning,
   labels,
   preferences,
+  runMatchesSearchFilter,
   runMatchesStatusFilter,
   urls,
   useTitleSync
 } from '@tektoncd/dashboard-utils';
+import { TableToolbarSearch } from '@carbon/react';
 import { Add, TrashCan as Delete, StopOutline } from '@carbon/react/icons';
 
 import ListPageLayout from '../ListPageLayout';
@@ -63,6 +68,8 @@ export function PipelineRuns() {
   const filters = getFilters(location);
   const statusFilter = getStatusFilter(location);
   const setStatusFilter = getStatusFilterHandler({ location, navigate });
+  const searchFilter = getSearchFilter(location);
+  const setSearchFilter = getSearchFilterHandler({ location, navigate });
 
   const pipelineFilter =
     filters.find(filter => filter.indexOf(`${labels.PIPELINE}=`) !== -1) || '';
@@ -381,31 +388,55 @@ export function PipelineRuns() {
       ];
 
   const filtersUI = (
-    <StatusFilterDropdown
-      id={generateId('status-filter-')}
-      initialSelectedStatus={statusFilter}
-      onChange={({ selectedItem }) => {
-        setStatusFilter(selectedItem.id);
-      }}
-    />
+    <>
+      <StatusFilterDropdown
+        id={generateId('status-filter-')}
+        initialSelectedStatus={statusFilter}
+        onChange={({ selectedItem }) => {
+          setStatusFilter(selectedItem.id);
+        }}
+      />
+      <TableToolbarSearch
+        defaultValue={searchFilter}
+        id={generateId('search-filter-')}
+        labelText={intl.formatMessage({
+          id: 'dashboard.filter.search.label',
+          defaultMessage: 'Search PipelineRuns'
+        })}
+        onChange={event => setSearchFilter(event?.target?.value || '')}
+        persistent
+        placeholder={intl.formatMessage({
+          id: 'dashboard.filter.search.placeholder',
+          defaultMessage: 'Search by name, branch, commit, pull request or user'
+        })}
+      />
+    </>
+  );
+
+  const hasPipelinesAsCodeRuns = pipelineRuns.some(run =>
+    getPipelinesAsCodeInfo(run)
   );
 
   return (
     <ListPageLayout
       error={getError()}
       filters={filters}
-      resources={pipelineRuns.filter(run => {
-        return runMatchesStatusFilter({
-          run,
-          statusFilter
-        });
-      })}
+      resources={pipelineRuns.filter(
+        run =>
+          runMatchesStatusFilter({ run, statusFilter }) &&
+          runMatchesSearchFilter({ run, searchFilter })
+      )}
       title="PipelineRuns"
     >
       {({ resources }) => (
         <>
           <PipelineRunsList
             batchActionButtons={batchActionButtons}
+            columns={
+              hasPipelinesAsCodeRuns
+                ? ['run', 'source', 'status', 'pipeline', 'time']
+                : undefined
+            }
             filters={filtersUI}
             getRunActions={pipelineRunActions}
             loading={isLoadingPipelineRuns}

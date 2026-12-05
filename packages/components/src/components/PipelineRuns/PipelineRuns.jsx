@@ -12,12 +12,20 @@ limitations under the License.
 */
 
 import { useIntl } from 'react-intl';
-import { getStatus, urls } from '@tektoncd/dashboard-utils';
+import { Link as CarbonLink } from '@carbon/react';
 import {
+  getPipelinesAsCodeInfo,
+  getStatus,
+  urls
+} from '@tektoncd/dashboard-utils';
+import {
+  Branch as BranchIcon,
   Calendar as CalendarIcon,
   Pending as DefaultIcon,
+  PullRequest as PullRequestIcon,
   Time as TimeIcon,
-  Lightning as TriggersIcon
+  Lightning as TriggersIcon,
+  User as UserIcon
 } from '@carbon/react/icons';
 
 import Actions from '../Actions';
@@ -35,6 +43,114 @@ function getDefaultPipelineRunStatusDetail(pipelineRun) {
     </span>
   ) : (
     <span className="tkn--table--sub">&nbsp;</span>
+  );
+}
+
+function ExternalLink({ children, href }) {
+  return href ? (
+    <CarbonLink href={href} rel="noopener noreferrer" target="_blank">
+      {children}
+    </CarbonLink>
+  ) : (
+    children
+  );
+}
+
+function getDefaultPipelineRunSource(pipelineRun, intl) {
+  const pipelinesAsCode = getPipelinesAsCodeInfo(pipelineRun);
+  if (!pipelinesAsCode) {
+    return '-';
+  }
+
+  const {
+    branch,
+    commitTitle,
+    commitURL,
+    eventType,
+    pullRequest,
+    pullRequestURL,
+    sender,
+    sha
+  } = pipelinesAsCode;
+  const shortSha = sha?.substring(0, 7);
+  const commitTooltip = [
+    commitTitle,
+    shortSha &&
+      intl.formatMessage(
+        {
+          id: 'dashboard.pipelineRun.source.commit',
+          defaultMessage: 'Commit: {sha}'
+        },
+        { sha: shortSha }
+      ),
+    eventType &&
+      intl.formatMessage(
+        {
+          id: 'dashboard.pipelineRun.source.event',
+          defaultMessage: 'Event: {eventType}'
+        },
+        { eventType }
+      )
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return (
+    <div className="tkn--pipelinerun-source">
+      <span title={commitTooltip}>
+        <ExternalLink href={commitURL}>
+          {commitTitle || shortSha || '-'}
+        </ExternalLink>
+      </span>
+      <span className="tkn--table--sub">
+        {pullRequest ? (
+          <span
+            className="tkn--pipelinerun-source-item"
+            title={intl.formatMessage(
+              {
+                id: 'dashboard.pipelineRun.source.pullRequest',
+                defaultMessage: 'Pull request #{pullRequest}'
+              },
+              { pullRequest }
+            )}
+          >
+            <PullRequestIcon />
+            <ExternalLink href={pullRequestURL}>#{pullRequest}</ExternalLink>
+          </span>
+        ) : null}
+        {branch ? (
+          <span
+            className="tkn--pipelinerun-source-item"
+            title={intl.formatMessage(
+              {
+                id: 'dashboard.pipelineRun.source.branch',
+                defaultMessage: 'Branch: {branch}'
+              },
+              { branch }
+            )}
+          >
+            <BranchIcon />
+            {branch}
+          </span>
+        ) : null}
+        {sender ? (
+          <span
+            className="tkn--pipelinerun-source-item"
+            title={intl.formatMessage(
+              {
+                id: 'dashboard.pipelineRun.source.sender',
+                defaultMessage: 'Triggered by: {sender}'
+              },
+              { sender }
+            )}
+          >
+            <UserIcon />
+            {sender}
+          </span>
+        ) : null}
+        &nbsp;
+      </span>
+    </div>
   );
 }
 
@@ -61,6 +177,7 @@ const PipelineRuns = ({
   },
   getPipelineRunId = pipelineRun => pipelineRun.metadata.uid,
   getPipelineRunsByPipelineURL = urls.pipelineRuns.byPipeline,
+  getPipelineRunSource = getDefaultPipelineRunSource,
   getPipelineRunStatus = (pipelineRun, intl) => {
     const { reason } = getStatus(pipelineRun);
     return (
@@ -129,6 +246,10 @@ const PipelineRuns = ({
       defaultMessage: 'Pipeline'
     }),
     run: 'Run',
+    source: intl.formatMessage({
+      id: 'dashboard.tableHeader.source',
+      defaultMessage: 'Source'
+    }),
     status: intl.formatMessage({
       id: 'dashboard.tableHeader.status',
       defaultMessage: 'Status'
@@ -211,6 +332,7 @@ const PipelineRuns = ({
           </span>
         </div>
       ),
+      source: getPipelineRunSource(pipelineRun, intl),
       pipeline: (
         <div>
           <span>
