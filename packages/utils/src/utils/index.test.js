@@ -23,11 +23,10 @@ import {
   getErrorMessage,
   getFilters,
   getGenerateNamePrefixForRerun,
+  getLabelValues,
   getParams,
   getPipelinesAsCodeInfo,
   getPlaceholderTaskRun,
-  getSearchFilter,
-  getSearchFilterHandler,
   getStatus,
   getStatusFilter,
   getStatusFilterHandler,
@@ -37,7 +36,6 @@ import {
   getTaskRunsWithPlaceholders,
   getTaskSpecFromTaskRef,
   isRunning,
-  runMatchesSearchFilter,
   taskRunHasWarning,
   updateUnexecutedSteps
 } from '.';
@@ -588,39 +586,20 @@ describe('getStatusFilter', () => {
   });
 });
 
-describe('getSearchFilter', () => {
-  it('should return an empty string when no search is specified', () => {
-    expect(getSearchFilter({ search: '?status=failed' })).toEqual('');
+describe('getLabelValues', () => {
+  it('should collect the sorted, distinct values of each label', () => {
+    expect(
+      getLabelValues([
+        { metadata: { labels: { event: 'push', sha: 'b' } } },
+        { metadata: { labels: { event: 'pull_request', sha: 'a' } } },
+        { metadata: { labels: { event: 'push' } } },
+        { metadata: {} }
+      ])
+    ).toEqual({ event: ['pull_request', 'push'], sha: ['a', 'b'] });
   });
 
-  it('should return the search from the URL', () => {
-    expect(getSearchFilter({ search: '?search=octocat%20inbox' })).toEqual(
-      'octocat inbox'
-    );
-  });
-});
-
-describe('getSearchFilterHandler', () => {
-  it('should set the search and replace the current history entry', () => {
-    const navigate = vi.fn();
-    const location = { pathname: 'someURL', search: '?status=failed' };
-    getSearchFilterHandler({ location, navigate })('octocat');
-    expect(navigate).toHaveBeenCalledWith(
-      'someURL?status=failed&search=octocat',
-      { replace: true }
-    );
-  });
-
-  it('should remove the search when it is cleared', () => {
-    const navigate = vi.fn();
-    const location = {
-      pathname: 'someURL',
-      search: '?status=failed&search=octocat'
-    };
-    getSearchFilterHandler({ location, navigate })('');
-    expect(navigate).toHaveBeenCalledWith('someURL?status=failed', {
-      replace: true
-    });
+  it('should handle no resources', () => {
+    expect(getLabelValues()).toEqual({});
   });
 });
 
@@ -676,50 +655,6 @@ describe('getPipelinesAsCodeInfo', () => {
     expect(info.branch).toEqual('main');
     expect(info.commitURL).toBeUndefined();
     expect(info.pullRequestURL).toBeUndefined();
-  });
-});
-
-describe('runMatchesSearchFilter', () => {
-  it('should match every run when there is no search', () => {
-    expect(
-      runMatchesSearchFilter({ run: pipelinesAsCodeRun, searchFilter: ' ' })
-    ).toBe(true);
-  });
-
-  it('should match parts of the trigger details, ignoring case', () => {
-    ['OCTO', 'inbox-dra', 'keep drafts', '#42', 'a51d20c', 'abc12'].forEach(
-      searchFilter => {
-        expect(
-          runMatchesSearchFilter({ run: pipelinesAsCodeRun, searchFilter })
-        ).toBe(true);
-      }
-    );
-  });
-
-  it('should require every word to match', () => {
-    expect(
-      runMatchesSearchFilter({
-        run: pipelinesAsCodeRun,
-        searchFilter: 'octocat inbox'
-      })
-    ).toBe(true);
-    expect(
-      runMatchesSearchFilter({
-        run: pipelinesAsCodeRun,
-        searchFilter: 'octocat release'
-      })
-    ).toBe(false);
-  });
-
-  it('should match the pipeline name of a run not created by Pipelines-as-Code', () => {
-    const run = {
-      metadata: { name: 'nightly-x1' },
-      spec: { pipelineRef: { name: 'nightly-tests' } }
-    };
-    expect(runMatchesSearchFilter({ run, searchFilter: 'tests' })).toBe(true);
-    expect(runMatchesSearchFilter({ run, searchFilter: 'octocat' })).toBe(
-      false
-    );
   });
 });
 

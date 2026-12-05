@@ -110,7 +110,7 @@ describe('PipelineRuns container', () => {
   });
 
   it('Duplicate label filters are prevented', async () => {
-    const { queryByText, getByPlaceholderText, getByText } = renderWithRouter(
+    const { getByPlaceholderText, getByRole, queryByText } = renderWithRouter(
       <PipelineRunsContainer
         error={null}
         loading={false}
@@ -120,19 +120,23 @@ describe('PipelineRuns container', () => {
     );
 
     const filterValue = 'baz:bam';
-    const filterInputField = getByPlaceholderText(/Input a label filter/);
+    const filterInputField = getByPlaceholderText(/labelKey:labelValue/);
     fireEvent.change(filterInputField, { target: { value: filterValue } });
-    fireEvent.submit(getByText(/Input a label filter/i));
+    fireEvent.keyDown(filterInputField, { key: 'Enter' });
 
-    expect(queryByText(filterValue)).toBeTruthy();
+    await waitFor(() => expect(queryByText(filterValue)).toBeTruthy());
 
-    fireEvent.change(filterInputField, { target: { value: filterValue } });
-    fireEvent.submit(getByText(/Input a label filter/i));
+    fireEvent.change(getByRole('combobox', { name: /labelKey:labelValue/ }), {
+      target: { value: filterValue }
+    });
+    fireEvent.keyDown(getByRole('combobox', { name: /labelKey:labelValue/ }), {
+      key: 'Enter'
+    });
     expect(queryByText(/No duplicate filters allowed/i)).toBeTruthy();
   });
 
   it('An invalid filter value is disallowed and reported', async () => {
-    const { queryByText, getByPlaceholderText, getByText } = renderWithRouter(
+    const { getByPlaceholderText, queryByText } = renderWithRouter(
       <PipelineRunsContainer
         error={null}
         loading={false}
@@ -141,10 +145,10 @@ describe('PipelineRuns container', () => {
       { path: '/pipelineruns', route: '/pipelineruns' }
     );
 
-    const filterValue = 'baz=bam';
-    const filterInputField = getByPlaceholderText(/Input a label filter/);
+    const filterValue = 'baz:bam!';
+    const filterInputField = getByPlaceholderText(/labelKey:labelValue/);
     fireEvent.change(filterInputField, { target: { value: filterValue } });
-    fireEvent.submit(getByText(/Input a label filter/i));
+    fireEvent.keyDown(filterInputField, { key: 'Enter' });
 
     expect(
       queryByText(
@@ -153,7 +157,7 @@ describe('PipelineRuns container', () => {
     ).toBeTruthy();
   });
 
-  it('shows the source column and filters runs by search', async () => {
+  it('shows the source column and filters by a property and value', async () => {
     PipelineRunsAPI.usePipelineRuns.mockImplementation(() => ({
       data: [
         ...pipelineRuns,
@@ -171,6 +175,10 @@ describe('PipelineRuns container', () => {
               'pipelinesascode.tekton.dev/sha-title': 'fix(inbox): keep drafts',
               'pipelinesascode.tekton.dev/source-branch': 'feature/inbox'
             },
+            labels: {
+              'pipelinesascode.tekton.dev/event-type': 'push',
+              'pipelinesascode.tekton.dev/state': 'completed'
+            },
             name: 'pipelineRunFromPipelinesAsCode',
             namespace: 'namespace-1',
             uid: 'pipelineRunFromPipelinesAsCode-id'
@@ -180,23 +188,26 @@ describe('PipelineRuns container', () => {
       ]
     }));
 
-    const { getByPlaceholderText, getByText, queryByText } = renderWithRouter(
+    const { getByRole, getByText, queryByRole, queryByText } = renderWithRouter(
       <PipelineRunsContainer />,
-      { path: paths.pipelineRuns.all(), route: urls.pipelineRuns.all() }
+      {
+        path: paths.pipelineRuns.all(),
+        route: urls.pipelineRuns.all()
+      }
     );
 
     await waitFor(() => getByText('pipelineRunFromPipelinesAsCode'));
     expect(queryByText('Source')).toBeTruthy();
-    expect(queryByText('pipelineRunWithTwoLabels')).toBeTruthy();
 
-    fireEvent.change(getByPlaceholderText(/Search by name, branch/), {
-      target: { value: 'octocat inbox' }
-    });
+    fireEvent.focus(getByRole('combobox', { name: /labelKey:labelValue/ }));
+    expect(queryByRole('option', { name: /Event/ })).toBeTruthy();
+    expect(queryByRole('option', { name: 'foo' })).toBeTruthy();
+    expect(queryByRole('option', { name: /state/ })).toBeFalsy();
 
-    await waitFor(() =>
-      expect(queryByText('pipelineRunWithTwoLabels')).toBeFalsy()
-    );
-    expect(queryByText('pipelineRunFromPipelinesAsCode')).toBeTruthy();
+    fireEvent.mouseDown(getByRole('option', { name: /Event/ }));
+    fireEvent.mouseDown(getByRole('option', { name: 'push' }));
+
+    await waitFor(() => expect(queryByText('Event: push')).toBeTruthy());
   });
 
   it('Creation, deletion and stop events are possible when not in read-only mode', async () => {

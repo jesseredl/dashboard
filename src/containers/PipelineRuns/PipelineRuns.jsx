@@ -19,29 +19,31 @@ import {
   CancelStatusOptions,
   DeleteModal,
   PipelineRuns as PipelineRunsList,
+  PropertyFilter,
   StatusFilterDropdown,
   StopModal
 } from '@tektoncd/dashboard-components';
 import {
   ALL_NAMESPACES,
   generateId,
+  getAddFilterHandler,
+  getClearFiltersHandler,
+  getDeleteFilterHandler,
   getFilters,
+  getLabelValues,
   getPipelinesAsCodeInfo,
-  getSearchFilter,
-  getSearchFilterHandler,
   getStatus,
   getStatusFilter,
   getStatusFilterHandler,
   isPending,
   isRunning,
   labels,
+  pipelinesAsCodeKeys,
   preferences,
-  runMatchesSearchFilter,
   runMatchesStatusFilter,
   urls,
   useTitleSync
 } from '@tektoncd/dashboard-utils';
-import { TableToolbarSearch } from '@carbon/react';
 import { Add, TrashCan as Delete, StopOutline } from '@carbon/react/icons';
 
 import ListPageLayout from '../ListPageLayout';
@@ -56,6 +58,85 @@ import {
   useSelectedNamespace
 } from '../../api';
 
+const hiddenFilterLabels = [
+  'app.kubernetes.io/managed-by',
+  'app.kubernetes.io/version',
+  'pipelinesascode.tekton.dev/cancel-in-progress',
+  'pipelinesascode.tekton.dev/check-run-id',
+  'pipelinesascode.tekton.dev/original-prname',
+  'pipelinesascode.tekton.dev/state',
+  'pipelinesascode.tekton.dev/url-org',
+  'pipelinesascode.tekton.dev/url-repository'
+];
+
+function getFilterProperties({ intl, pipelineRuns }) {
+  const wellKnownLabels = [
+    [
+      labels.PIPELINE,
+      intl.formatMessage({
+        id: 'dashboard.propertyFilter.pipeline',
+        defaultMessage: 'Pipeline'
+      })
+    ],
+    [
+      pipelinesAsCodeKeys.REPOSITORY,
+      intl.formatMessage({
+        id: 'dashboard.propertyFilter.repository',
+        defaultMessage: 'Repository'
+      })
+    ],
+    [
+      pipelinesAsCodeKeys.EVENT_TYPE,
+      intl.formatMessage({
+        id: 'dashboard.propertyFilter.event',
+        defaultMessage: 'Event'
+      })
+    ],
+    [
+      pipelinesAsCodeKeys.PULL_REQUEST,
+      intl.formatMessage({
+        id: 'dashboard.propertyFilter.pullRequest',
+        defaultMessage: 'Pull request'
+      })
+    ],
+    [
+      pipelinesAsCodeKeys.SOURCE_BRANCH,
+      intl.formatMessage({
+        id: 'dashboard.propertyFilter.branch',
+        defaultMessage: 'Branch'
+      })
+    ],
+    [
+      pipelinesAsCodeKeys.SENDER,
+      intl.formatMessage({
+        id: 'dashboard.propertyFilter.user',
+        defaultMessage: 'User'
+      })
+    ],
+    [
+      pipelinesAsCodeKeys.SHA,
+      intl.formatMessage({
+        id: 'dashboard.propertyFilter.commit',
+        defaultMessage: 'Commit'
+      })
+    ]
+  ];
+  const wellKnownKeys = wellKnownLabels.map(([key]) => key);
+  const labelValues = getLabelValues(pipelineRuns);
+
+  return [
+    ...wellKnownLabels
+      .filter(([key]) => labelValues[key])
+      .map(([key, label]) => ({ key, label, values: labelValues[key] })),
+    ...Object.keys(labelValues)
+      .filter(
+        key => !wellKnownKeys.includes(key) && !hiddenFilterLabels.includes(key)
+      )
+      .sort()
+      .map(key => ({ key, label: key, values: labelValues[key] }))
+  ];
+}
+
 export function PipelineRuns() {
   const intl = useIntl();
   const location = useLocation();
@@ -68,8 +149,6 @@ export function PipelineRuns() {
   const filters = getFilters(location);
   const statusFilter = getStatusFilter(location);
   const setStatusFilter = getStatusFilterHandler({ location, navigate });
-  const searchFilter = getSearchFilter(location);
-  const setSearchFilter = getSearchFilterHandler({ location, navigate });
 
   const pipelineFilter =
     filters.find(filter => filter.indexOf(`${labels.PIPELINE}=`) !== -1) || '';
@@ -388,29 +467,23 @@ export function PipelineRuns() {
       ];
 
   const filtersUI = (
-    <>
-      <StatusFilterDropdown
-        id={generateId('status-filter-')}
-        initialSelectedStatus={statusFilter}
-        onChange={({ selectedItem }) => {
-          setStatusFilter(selectedItem.id);
-        }}
-      />
-      <TableToolbarSearch
-        defaultValue={searchFilter}
-        id={generateId('search-filter-')}
-        labelText={intl.formatMessage({
-          id: 'dashboard.filter.search.label',
-          defaultMessage: 'Search PipelineRuns'
-        })}
-        onChange={event => setSearchFilter(event?.target?.value || '')}
-        persistent
-        placeholder={intl.formatMessage({
-          id: 'dashboard.filter.search.placeholder',
-          defaultMessage: 'Search by name, branch, commit, pull request or user'
-        })}
-      />
-    </>
+    <StatusFilterDropdown
+      id={generateId('status-filter-')}
+      initialSelectedStatus={statusFilter}
+      onChange={({ selectedItem }) => {
+        setStatusFilter(selectedItem.id);
+      }}
+    />
+  );
+
+  const filterBar = (
+    <PropertyFilter
+      filters={filters}
+      onAdd={getAddFilterHandler({ location, navigate })}
+      onClear={getClearFiltersHandler({ location, navigate })}
+      onRemove={getDeleteFilterHandler({ location, navigate })}
+      properties={getFilterProperties({ intl, pipelineRuns })}
+    />
   );
 
   const hasPipelinesAsCodeRuns = pipelineRuns.some(run =>
@@ -420,11 +493,10 @@ export function PipelineRuns() {
   return (
     <ListPageLayout
       error={getError()}
+      filterBar={filterBar}
       filters={filters}
-      resources={pipelineRuns.filter(
-        run =>
-          runMatchesStatusFilter({ run, statusFilter }) &&
-          runMatchesSearchFilter({ run, searchFilter })
+      resources={pipelineRuns.filter(run =>
+        runMatchesStatusFilter({ run, statusFilter })
       )}
       title="PipelineRuns"
     >
