@@ -26,12 +26,13 @@ export const labels = {
   TRIGGER: 'triggers.tekton.dev/trigger'
 };
 
-export const pipelinesAsCodeAnnotations = {
+export const pipelinesAsCodeKeys = {
   BRANCH: 'pipelinesascode.tekton.dev/branch',
   EVENT_TYPE: 'pipelinesascode.tekton.dev/event-type',
   GIT_PROVIDER: 'pipelinesascode.tekton.dev/git-provider',
   PULL_REQUEST: 'pipelinesascode.tekton.dev/pull-request',
   REPO_URL: 'pipelinesascode.tekton.dev/repo-url',
+  REPOSITORY: 'pipelinesascode.tekton.dev/repository',
   SENDER: 'pipelinesascode.tekton.dev/sender',
   SHA: 'pipelinesascode.tekton.dev/sha',
   SHA_TITLE: 'pipelinesascode.tekton.dev/sha-title',
