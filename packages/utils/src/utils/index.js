@@ -12,7 +12,10 @@ limitations under the License.
 */
 // Include .js extension in imports/exports to solve ES Modules and CommonJS
 // problem when importing dashboard-utils
-import { labels as labelConstants } from './constants.js';
+import {
+  labels as labelConstants,
+  pipelinesAsCodeAnnotations
+} from './constants.js';
 import { getStatus } from './status.js';
 
 export * from './constants.js';
@@ -327,6 +330,88 @@ export function getStatusFilterHandler({ location, navigate }) {
     const browserURL = location.pathname.concat(`?${queryParams.toString()}`);
     navigate(browserURL);
   };
+}
+
+export function getSearchFilter({ search }) {
+  const queryParams = new URLSearchParams(search);
+  return queryParams.get('search') || '';
+}
+
+export function getSearchFilterHandler({ location, navigate }) {
+  return function setSearchFilter(searchFilter) {
+    const queryParams = new URLSearchParams(location.search);
+    if (!searchFilter) {
+      queryParams.delete('search');
+    } else {
+      queryParams.set('search', searchFilter);
+    }
+    const browserURL = location.pathname.concat(`?${queryParams.toString()}`);
+    navigate(browserURL, { replace: true });
+  };
+}
+
+function getHttpURL(value) {
+  return /^https?:\/\//i.test(value || '') ? value : undefined;
+}
+
+export function getPipelinesAsCodeInfo(run) {
+  const annotations = run?.metadata?.annotations || {};
+  const sha = annotations[pipelinesAsCodeAnnotations.SHA];
+  const sender = annotations[pipelinesAsCodeAnnotations.SENDER];
+  if (!sha && !sender) {
+    return null;
+  }
+
+  const pullRequest = annotations[pipelinesAsCodeAnnotations.PULL_REQUEST];
+  const repoURL = getHttpURL(annotations[pipelinesAsCodeAnnotations.REPO_URL]);
+  const provider = annotations[pipelinesAsCodeAnnotations.GIT_PROVIDER];
+  let pullRequestURL;
+  if (pullRequest && repoURL) {
+    if (provider === 'github') {
+      pullRequestURL = `${repoURL}/pull/${pullRequest}`;
+    } else if (provider === 'gitlab') {
+      pullRequestURL = `${repoURL}/-/merge_requests/${pullRequest}`;
+    }
+  }
+
+  return {
+    branch:
+      annotations[pipelinesAsCodeAnnotations.SOURCE_BRANCH] ||
+      annotations[pipelinesAsCodeAnnotations.BRANCH],
+    commitTitle: annotations[pipelinesAsCodeAnnotations.SHA_TITLE]
+      ?.split('\n')[0]
+      .trim(),
+    commitURL: getHttpURL(annotations[pipelinesAsCodeAnnotations.SHA_URL]),
+    eventType: annotations[pipelinesAsCodeAnnotations.EVENT_TYPE],
+    pullRequest,
+    pullRequestURL,
+    sender,
+    sha
+  };
+}
+
+export function runMatchesSearchFilter({ run, searchFilter }) {
+  const terms = (searchFilter || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) {
+    return true;
+  }
+
+  const pipelinesAsCode = getPipelinesAsCodeInfo(run) || {};
+  const fields = [
+    run.metadata?.name,
+    run.spec?.pipelineRef?.name,
+    run.spec?.taskRef?.name,
+    pipelinesAsCode.branch,
+    pipelinesAsCode.commitTitle,
+    pipelinesAsCode.eventType,
+    pipelinesAsCode.pullRequest && `#${pipelinesAsCode.pullRequest}`,
+    pipelinesAsCode.sender,
+    pipelinesAsCode.sha
+  ]
+    .filter(Boolean)
+    .map(field => String(field).toLowerCase());
+
+  return terms.every(term => fields.some(field => field.includes(term)));
 }
 
 /* istanbul ignore next */
