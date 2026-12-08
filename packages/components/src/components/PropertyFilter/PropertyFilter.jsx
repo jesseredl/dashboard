@@ -66,6 +66,7 @@ const PropertyFilter = ({
 }) => {
   const intl = useIntl();
   const id = useId();
+  const inputId = `${id}-input`;
   const listboxId = `${id}-listbox`;
   const inputRef = useRef(null);
   const [inputValue, setInputValue] = useState('');
@@ -106,11 +107,16 @@ const PropertyFilter = ({
     const hasExactValue = values.some(option =>
       equalsIgnoringCase(option.value, valueQuery)
     );
+    // Matching values come first so Enter picks the first match; the
+    // typed text stays available as the last option for a value no
+    // loaded resource has yet.
     options =
       valueQuery && !hasExactValue
-        ? [{ key: 'value-typed', label: valueQuery, value: valueQuery }].concat(
-            values
-          )
+        ? values.concat({
+            key: 'value-typed',
+            label: valueQuery,
+            value: valueQuery
+          })
         : values;
   } else if (typedKey) {
     options = [
@@ -291,25 +297,16 @@ const PropertyFilter = ({
           )}
         </ActionableNotification>
       )}
-      {/* Clicks on the empty part of the field focus the input; keyboard
-      users reach the input directly, so the container needs no role. */}
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-      <div
-        className="tkn--property-filter__field"
-        onMouseDown={event => {
-          if (event.target === event.currentTarget) {
-            event.preventDefault();
-            inputRef.current?.focus();
-          }
-        }}
-      >
-        <FilterIcon className="tkn--property-filter__icon" />
-        <span className="tkn--property-filter__title">
+      <div className="tkn--property-filter__field">
+        {/* The input fills the rest of the field, and clicking this label
+        focuses it, so the field itself needs no click handler. */}
+        <label className="tkn--property-filter__title" htmlFor={inputId}>
+          <FilterIcon className="tkn--property-filter__icon" />
           {intl.formatMessage({
             id: 'dashboard.propertyFilter.title',
             defaultMessage: 'Filter'
           })}
-        </span>
+        </label>
         {filters.map(filter => {
           const [key, value] = splitFilter(filter);
           const property = findProperty(key);
@@ -350,6 +347,7 @@ const PropertyFilter = ({
           aria-expanded={showMenu}
           aria-label={placeholder}
           className="tkn--property-filter__input"
+          id={inputId}
           onBlur={() => setIsOpen(false)}
           onChange={event => {
             setInputValue(event.target.value);

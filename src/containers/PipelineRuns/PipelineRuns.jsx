@@ -19,18 +19,13 @@ import {
   CancelStatusOptions,
   DeleteModal,
   PipelineRuns as PipelineRunsList,
-  PropertyFilter,
   StatusFilterDropdown,
   StopModal
 } from '@tektoncd/dashboard-components';
 import {
   ALL_NAMESPACES,
   generateId,
-  getAddFilterHandler,
-  getClearFiltersHandler,
-  getDeleteFilterHandler,
   getFilters,
-  getLabelValues,
   getPipelinesAsCodeInfo,
   getStatus,
   getStatusFilter,
@@ -38,7 +33,6 @@ import {
   isPending,
   isRunning,
   labels,
-  pipelinesAsCodeKeys,
   preferences,
   runMatchesStatusFilter,
   urls,
@@ -57,85 +51,6 @@ import {
   usePipelineRuns,
   useSelectedNamespace
 } from '../../api';
-
-const hiddenFilterLabels = [
-  'app.kubernetes.io/managed-by',
-  'app.kubernetes.io/version',
-  'pipelinesascode.tekton.dev/cancel-in-progress',
-  'pipelinesascode.tekton.dev/check-run-id',
-  'pipelinesascode.tekton.dev/original-prname',
-  'pipelinesascode.tekton.dev/state',
-  'pipelinesascode.tekton.dev/url-org',
-  'pipelinesascode.tekton.dev/url-repository'
-];
-
-function getFilterProperties({ intl, pipelineRuns }) {
-  const wellKnownLabels = [
-    [
-      labels.PIPELINE,
-      intl.formatMessage({
-        id: 'dashboard.propertyFilter.pipeline',
-        defaultMessage: 'Pipeline'
-      })
-    ],
-    [
-      pipelinesAsCodeKeys.REPOSITORY,
-      intl.formatMessage({
-        id: 'dashboard.propertyFilter.repository',
-        defaultMessage: 'Repository'
-      })
-    ],
-    [
-      pipelinesAsCodeKeys.EVENT_TYPE,
-      intl.formatMessage({
-        id: 'dashboard.propertyFilter.event',
-        defaultMessage: 'Event'
-      })
-    ],
-    [
-      pipelinesAsCodeKeys.PULL_REQUEST,
-      intl.formatMessage({
-        id: 'dashboard.propertyFilter.pullRequest',
-        defaultMessage: 'Pull request'
-      })
-    ],
-    [
-      pipelinesAsCodeKeys.SOURCE_BRANCH,
-      intl.formatMessage({
-        id: 'dashboard.propertyFilter.branch',
-        defaultMessage: 'Branch'
-      })
-    ],
-    [
-      pipelinesAsCodeKeys.SENDER,
-      intl.formatMessage({
-        id: 'dashboard.propertyFilter.user',
-        defaultMessage: 'User'
-      })
-    ],
-    [
-      pipelinesAsCodeKeys.SHA,
-      intl.formatMessage({
-        id: 'dashboard.propertyFilter.commit',
-        defaultMessage: 'Commit'
-      })
-    ]
-  ];
-  const wellKnownKeys = wellKnownLabels.map(([key]) => key);
-  const labelValues = getLabelValues(pipelineRuns);
-
-  return [
-    ...wellKnownLabels
-      .filter(([key]) => labelValues[key])
-      .map(([key, label]) => ({ key, label, values: labelValues[key] })),
-    ...Object.keys(labelValues)
-      .filter(
-        key => !wellKnownKeys.includes(key) && !hiddenFilterLabels.includes(key)
-      )
-      .sort()
-      .map(key => ({ key, label: key, values: labelValues[key] }))
-  ];
-}
 
 export function PipelineRuns() {
   const intl = useIntl();
@@ -476,16 +391,6 @@ export function PipelineRuns() {
     />
   );
 
-  const filterBar = (
-    <PropertyFilter
-      filters={filters}
-      onAdd={getAddFilterHandler({ location, navigate })}
-      onClear={getClearFiltersHandler({ location, navigate })}
-      onRemove={getDeleteFilterHandler({ location, navigate })}
-      properties={getFilterProperties({ intl, pipelineRuns })}
-    />
-  );
-
   const hasPipelinesAsCodeRuns = pipelineRuns.some(run =>
     getPipelinesAsCodeInfo(run)
   );
@@ -493,11 +398,13 @@ export function PipelineRuns() {
   return (
     <ListPageLayout
       error={getError()}
-      filterBar={filterBar}
       filters={filters}
-      resources={pipelineRuns.filter(run =>
-        runMatchesStatusFilter({ run, statusFilter })
-      )}
+      resources={pipelineRuns.filter(run => {
+        return runMatchesStatusFilter({
+          run,
+          statusFilter
+        });
+      })}
       title="PipelineRuns"
     >
       {({ resources }) => (

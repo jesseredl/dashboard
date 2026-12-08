@@ -55,10 +55,24 @@ describe('PropertyFilter', () => {
   it('adds a property typed by name with the keyboard', () => {
     const { input, onAdd } = renderFilter();
     fireEvent.change(input, { target: { value: 'event:pull' } });
-    fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onAdd).toHaveBeenCalledWith([
       'pipelinesascode.tekton.dev/event-type=pull_request'
+    ]);
+  });
+
+  it('offers the typed value after the matching values', () => {
+    const { getAllByRole, input, onAdd } = renderFilter();
+    fireEvent.change(input, { target: { value: 'event:pu' } });
+    expect(getAllByRole('option').map(option => option.textContent)).toEqual([
+      'pull_request',
+      'push',
+      'pu'
+    ]);
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onAdd).toHaveBeenCalledWith([
+      'pipelinesascode.tekton.dev/event-type=pu'
     ]);
   });
 
@@ -111,5 +125,67 @@ describe('PropertyFilter', () => {
 
     fireEvent.click(getByText('Clear all'));
     expect(onClear).toHaveBeenCalled();
+  });
+
+  it('moves through the menu with the keyboard', () => {
+    const { input, onAdd, queryByRole, queryByText } = renderFilter();
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(queryByText('team:')).toBeTruthy();
+    expect(queryByRole('option', { name: 'ci' })).toBeTruthy();
+
+    fireEvent.keyDown(input, { key: 'Backspace' });
+    expect(queryByText('team:')).toBeNull();
+    expect(queryByRole('option', { name: /Event/ })).toBeTruthy();
+
+    // The highlight wraps: down to team, then back round to Event.
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onAdd).toHaveBeenCalledWith([
+      'pipelinesascode.tekton.dev/event-type=pull_request'
+    ]);
+  });
+
+  it('closes the menu with Escape, then clears the input', () => {
+    const { input } = renderFilter();
+    fireEvent.change(input, { target: { value: 'eve' } });
+    expect(input.getAttribute('aria-expanded')).toEqual('true');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.getAttribute('aria-expanded')).toEqual('false');
+    expect(input.value).toEqual('eve');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toEqual('');
+  });
+
+  it('closes the menu when the input loses focus', () => {
+    const { input } = renderFilter();
+    fireEvent.focus(input);
+    expect(input.getAttribute('aria-expanded')).toEqual('true');
+    fireEvent.blur(input);
+    expect(input.getAttribute('aria-expanded')).toEqual('false');
+  });
+
+  it('reports a value over 63 characters and dismisses the error', () => {
+    const { getByTitle, input, onAdd, queryByText } = renderFilter();
+    fireEvent.change(input, {
+      target: { value: `team:${'a'.repeat(64)}` }
+    });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(queryByText(/less than 64 characters/)).toBeTruthy();
+    expect(onAdd).not.toHaveBeenCalled();
+
+    fireEvent.click(getByTitle(/close notification/i));
+    expect(queryByText(/less than 64 characters/)).toBeNull();
+  });
+
+  it('removes a chip with its close button', () => {
+    const { getByLabelText, onRemove } = renderFilter({
+      filters: ['team=ci']
+    });
+    fireEvent.click(getByLabelText('Remove team:ci label filter'));
+    expect(onRemove).toHaveBeenCalledWith('team=ci');
   });
 });

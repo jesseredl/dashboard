@@ -24,7 +24,6 @@ import LabelFilter from '../LabelFilter';
 export const ListPageLayout = ({
   children,
   error,
-  filterBar,
   filters,
   resources = [],
   title
@@ -59,14 +58,14 @@ export const ListPageLayout = ({
           {title}
         </h1>
       </div>
-      {filterBar ||
-        (filters && (
-          <LabelFilter
-            filters={filters}
-            location={location}
-            navigate={navigate}
-          />
-        ))}
+      {filters && (
+        <LabelFilter
+          filters={filters}
+          location={location}
+          navigate={navigate}
+          resources={resources}
+        />
+      )}
       {error && (
         <InlineNotification
           iconDescription={intl.formatMessage({
