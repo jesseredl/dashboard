@@ -46,7 +46,11 @@ limitations under the License.
   .tkn--property-filter__title {
     @include type-style('heading-compact-01');
 
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-03;
     color: $text-primary;
+    cursor: text;
     margin-inline-end: $spacing-03;
   }
 
