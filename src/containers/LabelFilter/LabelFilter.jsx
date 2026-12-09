@@ -97,8 +97,8 @@ export function getFilterProperties({ intl, resources }) {
     [
       pipelinesAsCodeKeys.SENDER,
       intl.formatMessage({
-        id: 'dashboard.propertyFilter.user',
-        defaultMessage: 'User'
+        id: 'dashboard.propertyFilter.sender',
+        defaultMessage: 'Triggered by'
       })
     ],
     [

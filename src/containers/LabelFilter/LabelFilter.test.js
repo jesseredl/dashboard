@@ -44,7 +44,7 @@ describe('getFilterProperties', () => {
       { key: 'tekton.dev/pipeline', label: 'Pipeline', values: ['build'] },
       {
         key: 'pipelinesascode.tekton.dev/sender',
-        label: 'User',
+        label: 'Triggered by',
         values: ['alice', 'bob']
       },
       { key: 'app', label: 'app', values: ['web'] },

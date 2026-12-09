@@ -16,6 +16,7 @@ import { Link as CarbonLink } from '@carbon/react';
 import {
   getPipelinesAsCodeInfo,
   getStatus,
+  pipelinesAsCodeKeys,
   urls
 } from '@tektoncd/dashboard-utils';
 import {
@@ -56,7 +57,11 @@ function ExternalLink({ children, href }) {
   );
 }
 
-function getDefaultPipelineRunSource(pipelineRun, intl) {
+function getDefaultPipelineRunSource(
+  pipelineRun,
+  intl,
+  { LinkComponent = Link } = {}
+) {
   const pipelinesAsCode = getPipelinesAsCodeInfo(pipelineRun);
   if (!pipelinesAsCode) {
     return '-';
@@ -72,6 +77,16 @@ function getDefaultPipelineRunSource(pipelineRun, intl) {
     sender,
     sha
   } = pipelinesAsCode;
+  const { labels = {}, namespace } = pipelineRun.metadata;
+  const senderLabel = labels[pipelinesAsCodeKeys.SENDER];
+  const senderURL =
+    senderLabel &&
+    urls.pipelineRuns.labels({
+      label: pipelinesAsCodeKeys.SENDER,
+      name: senderLabel,
+      namespace,
+      resourceType: 'PipelineRun'
+    });
   const shortSha = sha?.substring(0, 7);
   const commitTooltip = [
     commitTitle,
@@ -103,36 +118,6 @@ function getDefaultPipelineRunSource(pipelineRun, intl) {
         </ExternalLink>
       </span>
       <span className="tkn--table--sub">
-        {pullRequest ? (
-          <span
-            className="tkn--pipelinerun-source-item"
-            title={intl.formatMessage(
-              {
-                id: 'dashboard.pipelineRun.source.pullRequest',
-                defaultMessage: 'Pull request #{pullRequest}'
-              },
-              { pullRequest }
-            )}
-          >
-            <PullRequestIcon />
-            <ExternalLink href={pullRequestURL}>#{pullRequest}</ExternalLink>
-          </span>
-        ) : null}
-        {branch ? (
-          <span
-            className="tkn--pipelinerun-source-item"
-            title={intl.formatMessage(
-              {
-                id: 'dashboard.pipelineRun.source.branch',
-                defaultMessage: 'Branch: {branch}'
-              },
-              { branch }
-            )}
-          >
-            <BranchIcon />
-            {branch}
-          </span>
-        ) : null}
         {sender ? (
           <span
             className="tkn--pipelinerun-source-item"
@@ -145,10 +130,55 @@ function getDefaultPipelineRunSource(pipelineRun, intl) {
             )}
           >
             <UserIcon />
-            {sender}
+            {senderURL ? (
+              <LinkComponent to={senderURL}>{sender}</LinkComponent>
+            ) : (
+              <span>{sender}</span>
+            )}
           </span>
         ) : null}
-        &nbsp;
+        {pullRequest ? (
+          <span
+            className="tkn--pipelinerun-source-item tkn--pipelinerun-source-pull-request"
+            title={
+              branch
+                ? intl.formatMessage(
+                    {
+                      id: 'dashboard.pipelineRun.source.pullRequestFromBranch',
+                      defaultMessage:
+                        'Pull request #{pullRequest} from {branch}'
+                    },
+                    { branch, pullRequest }
+                  )
+                : intl.formatMessage(
+                    {
+                      id: 'dashboard.pipelineRun.source.pullRequest',
+                      defaultMessage: 'Pull request #{pullRequest}'
+                    },
+                    { pullRequest }
+                  )
+            }
+          >
+            <PullRequestIcon />
+            <ExternalLink href={pullRequestURL}>#{pullRequest}</ExternalLink>
+          </span>
+        ) : null}
+        {!pullRequest && branch ? (
+          <span
+            className="tkn--pipelinerun-source-item"
+            title={intl.formatMessage(
+              {
+                id: 'dashboard.pipelineRun.source.branch',
+                defaultMessage: 'Branch: {branch}'
+              },
+              { branch }
+            )}
+          >
+            <BranchIcon />
+            <span>{branch}</span>
+          </span>
+        ) : null}
+        {sender || pullRequest || branch ? null : '\u00a0'}
       </span>
     </div>
   );
@@ -332,7 +362,7 @@ const PipelineRuns = ({
           </span>
         </div>
       ),
-      source: getPipelineRunSource(pipelineRun, intl),
+      source: getPipelineRunSource(pipelineRun, intl, { LinkComponent }),
       pipeline: (
         <div>
           <span>
