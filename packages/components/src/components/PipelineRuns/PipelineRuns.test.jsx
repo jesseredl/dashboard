@@ -61,7 +61,7 @@ describe('PipelineRuns', () => {
   });
 
   it('renders the source of runs created by Pipelines-as-Code', () => {
-    const { getByText, queryByText } = renderWithRouter(
+    const { getByText, getByTitle, queryByText } = renderWithRouter(
       <PipelineRuns
         columns={['run', 'source']}
         pipelineRuns={[
@@ -80,9 +80,25 @@ describe('PipelineRuns', () => {
                   'https://github.com/org/repo/commit/a51d20c7847dde8998f8',
                 'pipelinesascode.tekton.dev/source-branch': 'feature/inbox'
               },
+              labels: {
+                'pipelinesascode.tekton.dev/sender': 'octocat'
+              },
               name: 'pacRun',
               namespace: 'default',
               uid: 'pacRun-id'
+            },
+            spec: {}
+          },
+          {
+            metadata: {
+              annotations: {
+                'pipelinesascode.tekton.dev/sender': 'hubot',
+                'pipelinesascode.tekton.dev/sha': 'b7e3f1a09c2d4e5f6a7b',
+                'pipelinesascode.tekton.dev/source-branch': 'main'
+              },
+              name: 'pushRun',
+              namespace: 'default',
+              uid: 'pushRun-id'
             },
             spec: {}
           },
@@ -105,8 +121,12 @@ describe('PipelineRuns', () => {
     expect(getByText('#42').closest('a').href).toEqual(
       'https://github.com/org/repo/pull/42'
     );
-    expect(queryByText('feature/inbox')).toBeTruthy();
-    expect(queryByText('octocat')).toBeTruthy();
+    expect(queryByText('feature/inbox')).toBeFalsy();
+    expect(getByTitle('Pull request #42 from feature/inbox')).toBeTruthy();
+    expect(queryByText('main')).toBeTruthy();
+    expect(getByText('octocat').closest('a').href).toMatch(
+      '/namespaces/default/pipelineruns?labelSelector=pipelinesascode.tekton.dev%2Fsender%3Doctocat'
+    );
     expect(queryByText('-')).toBeTruthy();
   });
 
